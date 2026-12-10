@@ -204,8 +204,19 @@ jobs:
             printf "Package: linux-image-* linux-headers-*\nPin: release o=Debian\nPin-Priority: -1\n" \
               > /etc/apt/preferences.d/smoothnas-no-debian-kernel
             apt-get update
+            # Pin the Samba stack during initial install to the exact version
+            # smoothfs-samba-vfs depends on, so a fresh install still succeeds
+            # during the window between a Debian Samba security bump and the
+            # matching smoothfs-samba-vfs rebuild. Removed right after install
+            # so unattended-upgrades advances both together.
+            vfs_ver=$(apt-cache policy smoothfs-samba-vfs | awk "/Candidate:/ {print \$2}")
+            samba_ver=$(apt-cache show "smoothfs-samba-vfs=${vfs_ver}" 2>/dev/null | sed -n "s/^Depends:.*samba (= \([^)]*\)).*/\1/p" | head -n 1)
+            if [ -n "$samba_ver" ]; then
+              printf "Package: src:samba\nPin: version *%s\nPin-Priority: 1001\n" "${samba_ver#*:}" \
+                > /etc/apt/preferences.d/smoothapt-install-samba
+            fi
             apt-get install -y /src/dist/smoothnas_0.0.0-ci_amd64.deb
-            rm /etc/apt/sources.list.d/smoothapt-install.list
+            rm -f /etc/apt/sources.list.d/smoothapt-install.list /etc/apt/preferences.d/smoothapt-install-samba
             dpkg-query -W smoothnas linux-image-smoothkernel openzfs-zfsutils openzfs-zfs-dkms smoothfs-dkms smoothfs-samba-vfs samba
             if ls /boot/vmlinuz-* | grep -v smoothkernel; then echo "a non-SmoothKernel kernel was installed" >&2; exit 1; fi
             test -x /usr/sbin/tierd
