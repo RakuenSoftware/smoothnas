@@ -29,7 +29,7 @@ index 0445a50..5cb7f78 100755
      configure_bcachefs_repo
  
      # Filesystem array tooling for SmoothNAS-style managed arrays.
-@@ -2291,26 +2311,6 @@ HOOK
+@@ -2469,26 +2489,6 @@ HOOK
          done
      fi
  
@@ -53,6 +53,6 @@ index 0445a50..5cb7f78 100755
 -        fi
 -    ' 2>/dev/null || true
 -
-     # Product-specific packages.
-     ui_status "Installing packages" "Installing product-specific packages." 3 6
-     if [ -f /smoothiso-hooks/packages.sh ]; then
+     # Shared SmoothKernel installation (opt-in via SMOOTHISO_MANAGE_SMOOTHKERNEL=1).
+     if [ "${SMOOTHISO_MANAGE_SMOOTHKERNEL:-0}" = "1" ] && [ -n "${SMOOTHKERNEL_IMAGE_PACKAGE:-}" ]; then
+         ui_status "Installing packages" "Staging SmoothKernel packages." 3 6
