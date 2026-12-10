@@ -57,6 +57,17 @@ cp /smoothnas/smoothnas.deb "$TARGET/var/cache/apt/archives/smoothnas.deb"
 # unpacked here; the ones left unconfigured are configured on the first boot
 # (smoothiso's dpkg --configure --pending, then firstboot.sh, which fails if
 # anything is still unconfigured).
+# Pin the Samba stack during initial install to the exact version
+# smoothfs-samba-vfs depends on, so a fresh install still succeeds during the
+# window between a Debian Samba security bump and the matching
+# smoothfs-samba-vfs rebuild. Removed right after install so
+# unattended-upgrades advances both together.
+_vfs_ver=$(chroot "$TARGET" apt-cache policy smoothfs-samba-vfs | awk '/Candidate:/ {print $2}')
+_samba_ver=$(chroot "$TARGET" apt-cache show "smoothfs-samba-vfs=${_vfs_ver}" 2>/dev/null | sed -n 's/^Depends:.*samba (= \([^)]*\)).*/\1/p' | head -n 1)
+if [ -n "$_samba_ver" ]; then
+    printf 'Package: src:samba\nPin: version *%s\nPin-Priority: 1001\n' "${_samba_ver#*:}" \
+        > "$TARGET/etc/apt/preferences.d/smoothapt-install-samba"
+fi
 if ! DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get install -y \
         /var/cache/apt/archives/smoothnas.deb 2>&1; then
     status=$(chroot "$TARGET" dpkg-query -W -f='${db:Status-Status}' smoothnas 2>/dev/null || true)
@@ -67,7 +78,8 @@ if ! DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get install -y \
     echo "  Left for the first boot to configure:"
     chroot "$TARGET" dpkg --audit 2>/dev/null | sed 's/^/    /' || true
 fi
-rm -f "$TARGET/etc/apt/sources.list.d/smoothapt-install.list"
+rm -f "$TARGET/etc/apt/sources.list.d/smoothapt-install.list" \
+    "$TARGET/etc/apt/preferences.d/smoothapt-install-samba"
 
 # smoothiso replaces debconf-using postinsts with a stub during the install
 # and puts the real ones back afterwards, but nothing runs them: dpkg counts

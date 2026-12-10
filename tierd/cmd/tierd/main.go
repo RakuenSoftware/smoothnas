@@ -35,6 +35,7 @@ import (
 	zfsmgdadapter "github.com/JBailes/SmoothNAS/tierd/internal/tiering/zfsmgd"
 	"github.com/JBailes/SmoothNAS/tierd/internal/tiermeta"
 	"github.com/JBailes/SmoothNAS/tierd/internal/tuning"
+	"github.com/JBailes/SmoothNAS/tierd/internal/updater"
 )
 
 const tierdUsage = `tierd — SmoothNAS storage management daemon
@@ -110,6 +111,10 @@ func main() {
 	if err := store.Migrate(); err != nil {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
+
+	// Repair pre-91e2cf2 installs immediately on daemon restart (before the
+	// next reboot) so smoothnas-firstboot.service does not re-run.
+	updater.EnsureFirstbootMarker()
 
 	if err := api.ReconcileSharingConfig(store); err != nil {
 		log.Printf("warning: could not reconcile sharing config: %v", err)
@@ -492,6 +497,7 @@ func runHostInit() {
 
 	// Host-level remediation and tuning are boot-time concerns, not part of the
 	// long-lived control-plane process.
+	updater.EnsureFirstbootMarker()
 	configureRuntimeStorage()
 	if err := nfs.ApplyServerTuning(); err != nil {
 		log.Printf("warning: could not apply NFS tuning: %v", err)
