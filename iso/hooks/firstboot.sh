@@ -78,11 +78,14 @@ fi
 
 # Replace the temporary install-time root password (set equal to admin) with
 # a random one. The web UI is the normal entry point; this is for rescue.
-ROOT_PASS=$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 16)
-echo "root:${ROOT_PASS}" | chpasswd
-
+# Guard with initial-credentials so a re-run of firstboot.sh never clobbers
+# an already-generated root rescue password.
 mkdir -p /var/lib/tierd
-cat > /var/lib/tierd/initial-credentials << CREDS
+if [ ! -f /var/lib/tierd/initial-credentials ]; then
+    ROOT_PASS=$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 16)
+    echo "root:${ROOT_PASS}" | chpasswd
+
+    cat > /var/lib/tierd/initial-credentials << CREDS
 SmoothNAS Initial Credentials
 Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 
@@ -92,7 +95,8 @@ This is for emergency/rescue access only.
 Log in to the web UI with the admin password you set during install.
 Delete this file after recording the root password.
 CREDS
-chmod 600 /var/lib/tierd/initial-credentials
+    chmod 600 /var/lib/tierd/initial-credentials
+fi
 
 # nginx is enabled at install time (configure.sh) and has been serving the
 # web UI since boot; nothing to (re)start here.
